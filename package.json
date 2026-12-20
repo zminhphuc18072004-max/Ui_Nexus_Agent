@@ -12,7 +12,9 @@
     "win32"
   ],
   "scripts": {
-    "test": "node tests/selftest.mjs && node tests/installtest.mjs"
+    "test": "node tests/selftest.mjs && node tests/installtest.mjs && npm run test:web",
+    "test:web": "node --test tests/web.test.mjs && node tests/web-flow.mjs && node tests/web-flow.mjs --shared",
+    "web": "node web/cli.mjs"
   },
   "author": "vuKhang (https://github.com/khangvicky)",
   "repository": {
