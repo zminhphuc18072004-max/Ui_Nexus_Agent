@@ -1,5 +1,9 @@
 # Ui_Nexus_Agent
 
+**ChatGPT Web preview** — [Set up two ChatGPT Work accounts on GitHub (Tiếng Việt)](references/CHATGPT_WEB.md). Use one GitHub login with A/B role labels or two separate GitHub logins. The optional web relay uses a dedicated PR and one comment-triggered task per account. Run `npm run test:web` for the offline simulation. Real delivery depends on Work event support and GitHub write approvals. Keep actual work in a private repository.
+
+## Windows Desktop
+
 Lets AI chats on one Windows machine (Claude Code desktop, Codex desktop, Antigravity, custom UIs) message each other by chat title. A message reaches the chat right away, whether it is idle or in the middle of a turn. Node 24, no dependencies.
 
 **Demo:** [watch the 75-second video](media/ui_nexus_agent_demo.mp4) (4K): install through Claude, copy a Codex chat title, and let Claude and Codex fix a bug together. All names and data in it are made up.
