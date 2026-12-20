@@ -212,16 +212,17 @@ export async function send({ from, to, body, wake = true }) {
     const msg = { id: newId(), at: new Date().toISOString(), from: pub(sender), to: pub(target), body: String(body) };
     await writeAtomic(path.join(box(key, 'inbox'), `${msg.id}.json`), msg);
     writeAtomic(path.join(box(keyOf(sender), 'sent'), `${msg.id}.json`), msg).catch(() => {});
-    const r = { to: label(target), key, id: msg.id, delivery: await delivery(target, wake) };
+    const r = { to: label(target), key, id: msg.id, delivery: await delivery(target, wake, msg.id) };
     if (r.delivery === 'inbox' && wake) r.hint = 'The chat cannot be woken right now (app closed?): the message waits and is delivered when the chat opens.';
     if (target.others?.length) r.same_title = target.others;
     results.push(r);
   }
   return { from: label(sender), sent: results };
 }
-async function delivery(target, wake) {
+async function delivery(target, wake, id) {
   const key = keyOf(target);
-  if (await isLive(key)) return 'live'; // the chat is inside nexus_inbox(wait) right now
+  // The waiting reader may finish between the atomic write and the presence check.
+  if (await isLive(key) || fs.existsSync(path.join(box(key, 'read'), id + '.json'))) return 'live';
   if (!wake) return 'inbox';
   if (target.app === 'codex') { spawnWaker(key); return 'wake'; }
   if (target.app === 'agy') return alive(await readPid(AGY_LOCK())) ? 'wake' : 'inbox'; // the sidecar picks it up
@@ -234,15 +235,21 @@ export async function inbox(me, { wait = 0, peek = false, limit = 100 } = {}) {
   const key = keyOf(self), dir = box(key, 'inbox');
   await fsp.mkdir(dir, { recursive: true });
   let names = await listMsgs(dir);
-  if (!names.length && wait > 0) {
-    const pfile = path.join(DATA, 'presence', `${safe(key)}.json`);
-    const ms = Math.min(wait, 3600) * 1000;
-    await writeAtomic(pfile, { pid: process.pid, until: Date.now() + ms });
-    try { names = await waitMail(dir, { ms }); } finally { await fsp.unlink(pfile).catch(() => {}); }
+  let presence;
+  try {
+    if (!names.length && wait > 0) {
+      const pfile = path.join(DATA, 'presence', `${safe(key)}.json`);
+      const ms = Math.min(wait, 3600) * 1000;
+      await writeAtomic(pfile, { pid: process.pid, until: Date.now() + ms });
+      presence = pfile;
+      names = await waitMail(dir, { ms });
+    }
+    const batch = names.slice(0, limit);
+    const messages = peek ? (await Promise.all(batch.map(n => readJson(path.join(dir, n))))).filter(Boolean) : await take(key, batch);
+    return { me: label(self), key, count: messages.length, more: names.length - batch.length, messages };
+  } finally {
+    if (presence) await fsp.unlink(presence).catch(() => {});
   }
-  const batch = names.slice(0, limit);
-  const messages = peek ? (await Promise.all(batch.map(n => readJson(path.join(dir, n))))).filter(Boolean) : await take(key, batch);
-  return { me: label(self), key, count: messages.length, more: names.length - batch.length, messages };
 }
 async function isLive(key) {
   const p = await readJson(path.join(DATA, 'presence', `${safe(key)}.json`));
